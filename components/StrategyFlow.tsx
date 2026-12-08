@@ -64,7 +64,7 @@ function Step({
             <span className="text-ink-muted">{VERB[leg.role]}</span>{" "}
             <span className="font-semibold">{displayName(leg.symbol)}</span>
           </span>
-          <span className="text-xs text-ink-muted">· {marketLabel(leg.marketName)}</span>
+          <span className="text-xs text-ink-muted">{marketLabel(leg.marketName)}</span>
           {badge}
         </div>
         <div className={`text-sm font-semibold tabular-nums ${paying ? "text-high" : "text-low"}`}>
@@ -140,7 +140,7 @@ export function StrategyFlow({ s }: { s: Strategy }) {
   return (
     <ol
       aria-label="How the money moves"
-      className="rounded-2xl bg-white/[0.03] px-3.5 py-3 ring-1 ring-white/10 sm:px-4"
+      className="rounded-panel bg-white/[0.03] px-3.5 py-3 ring-1 ring-white/10 sm:px-4"
     >
       <Step
         leg={deposit}

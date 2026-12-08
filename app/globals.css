@@ -8,11 +8,9 @@
   --font-sans: var(--font-quicksand), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-cinzel), serif;
 
-  --color-night: #200041;
   --color-night-deep: #12002c;
   --color-surface: #2a0b51;
   --color-surface-top: #370f64;
-  --color-surface-muted: #23133c;
 
   --color-ink: #ffffff;
   --color-ink-secondary: #d4cedc;
@@ -37,9 +35,7 @@
   --color-mon: #6e54ff;
 
   --radius-card: 28px;
-  --radius-stat: 20px;
   --radius-panel: 16px;
-  --radius-chip: 8px;
 
   --shadow-panel: 0 26px 56px -42px rgba(3, 7, 18, 0.78), 0 0 84px -60px rgba(177, 110, 255, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -213,6 +209,10 @@ body::before {
   15%, 80% { opacity: 0.85; }
   100% { transform: translate(180px, -36px); opacity: 0; }
 }
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes heartbeat {
   0%, 60%, 100% { transform: translateY(-1px) scale(1); }
   20% { transform: translateY(-1px) scale(1.22); }
@@ -225,6 +225,7 @@ body::before {
 
 /* Motion only for people who haven't asked for less of it; otherwise the scene is drawn still. */
 @media (prefers-reduced-motion: no-preference) {
+  .modal-in { animation: modal-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
   .rise { animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0ms); }
   .mote { animation: mote var(--dur, 14s) ease-in-out var(--d, 0s) infinite; }
   .glow-pulse { animation: pulse-glow 4s ease-in-out infinite; }

@@ -112,7 +112,7 @@ export function ShareModal({ card, onClose }: { card: ShareCardFile; onClose: ()
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}
       aria-labelledby="share-title"
-      className="panel m-auto max-h-[calc(100dvh-2rem)] w-[min(calc(100%-2rem),30rem)] overflow-y-auto p-5 text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:p-6"
+      className="panel modal-in mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[min(calc(100%-2rem),30rem)] sm:rounded-b-card sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id="share-title" className="text-lg font-semibold tracking-[0.02em]">

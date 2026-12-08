@@ -15,7 +15,7 @@ export function EarningsBreakdown({ s, principalUsd }: { s: Strategy; principalU
   const earnedShare = positive > 0 ? (earned / positive) * 100 : 0;
 
   return (
-    <div className="rounded-chip bg-white/[0.02] p-4 ring-1 ring-white/5">
+    <div className="rounded-panel bg-white/[0.03] p-4 ring-1 ring-white/10">
       <div className="flex items-baseline justify-between gap-3">
         <div>
           <div className="text-sm text-ink-muted">You could earn</div>

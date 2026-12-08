@@ -88,7 +88,7 @@ export function Glossary() {
         <Section title="Coins">
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {COINS.map((c) => (
-              <li key={c.name} className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2.5 ring-1 ring-white/10">
+              <li key={c.name} className="flex items-center gap-3 rounded-panel bg-white/[0.03] px-3 py-2.5 ring-1 ring-white/10">
                 <span className="flex shrink-0 -space-x-1.5">
                   {c.symbols.map((sym) => (
                     <TokenIcon key={sym} symbol={sym} size={22} />
