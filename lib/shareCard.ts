@@ -407,7 +407,7 @@ export async function renderShareCard(s: Strategy, principalUsd: number, fetched
   const fy = P.y + P.h - 34;
   setFont(ctx, 600, 16, font.sans);
   ctx.fillStyle = C.muted;
-  ctx.fillText(`Live rates · ${formatDate(fetchedAt ?? new Date().toISOString())} · Not financial advice`, L, fy);
+  ctx.fillText(`Live rates on ${formatDate(fetchedAt ?? new Date().toISOString())}. Not financial advice.`, L, fy);
   ctx.textAlign = "right";
   setFont(ctx, 600, 18, font.sans);
   ctx.fillStyle = C.lavender;

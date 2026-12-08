@@ -34,14 +34,11 @@ async function fetchStrategies(): Promise<StrategiesResponse> {
   return body;
 }
 
+/** "3:45 PM" today, "Oct 22, 3:45 PM" otherwise. Same "Checked at" wording as Hook's Nook and Mermaid Maths. */
 function formatTime(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-    month: "short",
-    day: "numeric",
-  });
+  const d = new Date(iso);
+  const today = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString("en-US", { hour: "numeric", minute: "2-digit", ...(today ? {} : { month: "short", day: "numeric" }) });
 }
 
 /** Typed amount with thousands commas: "10000.5" → "10,000.5". Keeps digits and the first decimal point. */
@@ -232,7 +229,7 @@ export function StrategyFinder() {
           {loading
             ? "Checking live rates…"
             : data
-              ? `Rates checked ${formatTime(data.fetchedAt)}`
+              ? `Checked at ${formatTime(data.fetchedAt)}`
               : "Couldn't check rates"}
         </p>
         <button className="btn-ghost" onClick={load} disabled={loading}>
