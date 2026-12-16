@@ -12,6 +12,9 @@ interface Templates {
   name: string;
   /** Used instead of name when rewards (e.g. MON) are what make the strategy pay. */
   nameRewardDriven?: string;
+  /** Used instead of name and whyNow when the money is already in Neverland and only moves market. */
+  nameMoved?: string;
+  whyNowMoved?: string;
   action: string;
   /** How the strategy makes money when interest alone pays. */
   whyNow: string;
@@ -22,44 +25,47 @@ interface Templates {
 export const TEMPLATES: Record<StrategyType, Templates> = {
   simpleDeposit: {
     name: "Deposit {deposit}{marketSuffix}",
-    action: "Deposit {deposit} in the {depositMarket} and let it earn. No borrowing needed.",
+    nameMoved: "Move {deposit} to the {depositShort}",
+    action: "{start} and let it earn. No borrowing needed.",
     whyNow: "Your {principal} of {deposit} earns about {depositTotal} a year{fromSource}{plusDepositRewards}.",
     whyNowRewardDriven: "Your {principal} of {deposit} earns about {depositTotal} a year{fromSource}{plusDepositRewards}.",
+    whyNowMoved:
+      "In the {depositMarket} your {principal} of {deposit} earns about {net} a year{fromSource}, against about {baseline} where it is now in the {fromMarket}. That's about {gain} more a year.",
   },
   yieldLoop: {
     name: "Boosted {deposit} yield",
     action:
-      "Deposit {deposit}, borrow {borrow} against it, {convert} more {deposit} and deposit that too, so about {leverage} times your money ends up earning.",
+      "{start}, borrow {borrow} against it, {convert} more {deposit} and deposit that too, so about {leverage} times your money ends up earning.",
     whyNow:
-      "You borrow {borrowAmount} of {borrow} in total and turn it into more {deposit}, so you end up with {loopDeposit} of {deposit} deposited instead of {principal}. The extra {deposit} earns about {loopExtraEarn} a year and the loan costs about {borrowCost} a year, so you keep about {spreadInterest} a year on top of what your {principal} earns by itself{plusDust}.",
+      "You borrow {borrowAmount} of {borrow} in total and turn it into more {deposit}, so you end up with {loopDeposit} of {deposit} deposited instead of {principal}. The extra {deposit} earns about {loopExtraEarn} a year and the loan costs about {borrowCost} a year, so you keep about {spreadInterest} a year on top of what your {principal} {byItself}{plusDust}.",
     whyNowRewardDriven:
-      "Neverland pays {rewardName} rewards both for holding {deposit} and for borrowing {borrow}. Looping makes both bigger, adding about {spreadRewards} a year in {rewardName} on top of what your {principal} earns by itself. The catch: the interest on the {borrowAmount} loan ({borrowCost} a year) is about {spreadInterestAbs} a year more than the extra {deposit} earns ({loopExtraEarn}).",
+      "Neverland pays {rewardName} rewards both for holding {deposit} and for borrowing {borrow}. Looping makes both bigger, adding about {spreadRewards} a year in {rewardName} on top of what your {principal} {byItself}. The catch: the interest on the {borrowAmount} loan ({borrowCost} a year) is about {spreadInterestAbs} a year more than the extra {deposit} earns ({loopExtraEarn}).",
   },
   marketGap: {
     name: "Borrow {borrow} in the {borrowShort}, lend it in the {lendShort}",
     action:
-      "Deposit {deposit} in the {borrowMarket}, borrow {borrow} there, and lend that {borrow} in the {lendMarket}.",
+      "{start}, borrow {borrow} there, and lend that {borrow} in the {lendMarket}.",
     whyNow:
-      "You borrow {borrowAmount} of {borrow} in the {borrowMarket}, which costs about {borrowCost} a year. You lend that same {borrowAmount} in the {lendMarket}, where it earns about {lendEarn} a year. You keep the difference: about {spreadInterest} a year on top of what your {principal} earns by itself{plusDust}.",
+      "You borrow {borrowAmount} of {borrow} in the {borrowMarket}, which costs about {borrowCost} a year. You lend that same {borrowAmount} in the {lendMarket}, where it earns about {lendEarn} a year. You keep the difference: about {spreadInterest} a year on top of what your {principal} {byItself}{plusDust}.",
     whyNowRewardDriven:
-      "Neverland pays {rewardName} rewards to people who borrow {borrow} in the {borrowMarket} and to people who lend it in the {lendMarket}, so you collect on both sides: about {spreadRewards} a year on top of what your {principal} earns by itself. The catch: the interest on the {borrowAmount} loan ({borrowCost} a year) is about {spreadInterestAbs} a year more than lending it earns ({lendEarn}).",
+      "Neverland pays {rewardName} rewards to people who borrow {borrow} in the {borrowMarket} and to people who lend it in the {lendMarket}, so you collect on both sides: about {spreadRewards} a year on top of what your {principal} {byItself}. The catch: the interest on the {borrowAmount} loan ({borrowCost} a year) is about {spreadInterestAbs} a year more than lending it earns ({lendEarn}).",
   },
   stableCarry: {
     name: "Borrow {borrow}, earn with {lend}{lendSuffix}",
-    action: "Deposit {deposit}, borrow {borrow} against it, and {lendAction}.",
+    action: "{start}, borrow {borrow} against it, and {lendAction}.",
     whyNow:
-      "You borrow {borrowAmount} of {borrow}, which costs about {borrowCost} a year. {lendIt} earns about {lendEarn} a year. Both are stablecoins worth about $1, so you keep the difference: about {spreadInterest} a year on top of what your {principal} earns by itself{plusDust}.",
+      "You borrow {borrowAmount} of {borrow}, which costs about {borrowCost} a year. {lendIt} earns about {lendEarn} a year. Both are stablecoins worth about $1, so you keep the difference: about {spreadInterest} a year on top of what your {principal} {byItself}{plusDust}.",
     whyNowRewardDriven:
-      "Neverland pays {rewardName} rewards for borrowing {borrow} and for holding {lend}, so you collect on both sides: about {spreadRewards} a year on top of what your {principal} earns by itself. The catch: the interest on the {borrowAmount} loan ({borrowCost} a year) is about {spreadInterestAbs} a year more than the {lend} earns ({lendEarn}).",
+      "Neverland pays {rewardName} rewards for borrowing {borrow} and for holding {lend}, so you collect on both sides: about {spreadRewards} a year on top of what your {principal} {byItself}. The catch: the interest on the {borrowAmount} loan ({borrowCost} a year) is about {spreadInterestAbs} a year more than the {lend} earns ({lendEarn}).",
   },
   collateralCarry: {
     name: "Earn on your {deposit} without selling it",
     action:
-      "Deposit {deposit}, borrow {borrow} against it (well under the limit), and {lendAction}.",
+      "{start}, borrow {borrow} against it (well under the limit), and {lendAction}.",
     whyNow:
-      "Your {deposit} keeps earning while you borrow {borrowAmount} of {borrow} against it, which costs about {borrowCost} a year. {lendIt} earns about {lendEarn} a year, so you keep the difference: about {spreadInterest} a year on top of what your {principal} earns by itself{plusDust}.",
+      "Your {deposit} keeps earning while you borrow {borrowAmount} of {borrow} against it, which costs about {borrowCost} a year. {lendIt} earns about {lendEarn} a year, so you keep the difference: about {spreadInterest} a year on top of what your {principal} {byItself}{plusDust}.",
     whyNowRewardDriven:
-      "Your {deposit} keeps earning while Neverland pays {rewardName} rewards for borrowing {borrow} and for holding {lend}. That adds about {spreadRewards} a year on top of what your {principal} earns by itself. The catch: the interest on the {borrowAmount} loan ({borrowCost} a year) is about {spreadInterestAbs} a year more than the {lend} earns ({lendEarn}).",
+      "Your {deposit} keeps earning while Neverland pays {rewardName} rewards for borrowing {borrow} and for holding {lend}. That adds about {spreadRewards} a year on top of what your {principal} {byItself}. The catch: the interest on the {borrowAmount} loan ({borrowCost} a year) is about {spreadInterestAbs} a year more than the {lend} earns ({lendEarn}).",
   },
 };
 
@@ -115,7 +121,24 @@ export function templateVars(
   const depositYield = deposit.baseRate + deposit.builtInRate;
   const builtIn = depositAsset?.builtInYield;
 
+  const start = c.start;
+  const d = displayName(deposit.symbol);
+  // How the action opens: deposit from the wallet, use what's already there, or move it first.
+  const inMarket = c.type === "simpleDeposit" || c.type === "marketGap";
+  const startText = !start
+    ? `Deposit ${d}${inMarket ? ` in the ${c.vars.depositMarket}` : ""}`
+    : start.moved
+      ? `Move your ${d} from the ${start.marketName} to the ${c.vars.depositMarket}`
+      : `Use the ${d} you already have in the ${c.vars.depositMarket}`;
+
   return {
+    start: startText,
+    byItself: start && !start.moved ? "already earns" : "earns by itself",
+    fromMarket: start?.marketName ?? "",
+    baseline: start ? usd(start.baselineNet) : "",
+    gain: start ? usd(earnings.net - start.baselineNet) : "",
+    net: usd(earnings.net),
+    depositShort: shortMarket(c.vars.depositMarket),
     principal: usd(config.principalUsd),
     deposit: displayName(deposit.symbol),
     borrow: borrow ? displayName(borrow.symbol) : "",
@@ -162,10 +185,11 @@ export function renderText(
 ): StrategyText {
   const t = TEMPLATES[c.type];
   const vars = templateVars(c, earnings, spread, config);
+  const moved = c.start?.moved && t.nameMoved && t.whyNowMoved;
   return {
-    name: fill(rewardDriven && t.nameRewardDriven ? t.nameRewardDriven : t.name, vars),
+    name: fill(moved ? t.nameMoved! : rewardDriven && t.nameRewardDriven ? t.nameRewardDriven : t.name, vars),
     action: fill(t.action, vars),
-    whyNow: fill(rewardDriven ? t.whyNowRewardDriven : t.whyNow, vars),
+    whyNow: fill(moved ? t.whyNowMoved! : rewardDriven ? t.whyNowRewardDriven : t.whyNow, vars),
     mainRisk: mainRiskText(c, earnings, spread, config),
   };
 }

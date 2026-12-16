@@ -45,6 +45,19 @@ export interface BorrowLimits {
   eMode?: string;
 }
 
+/** Where the money starts when it is already deposited in Neverland. Absent when it starts in the wallet. */
+export interface SuppliedStart {
+  /** The market it is deposited in now. */
+  marketId: string;
+  marketName: string;
+  /** True when the plan withdraws it and deposits it in another market first. */
+  moved: boolean;
+  /** USD already deposited (the user's amount). */
+  amountUsd: number;
+  /** Yearly liquid earnings from leaving it where it is (USD). */
+  baselineNet: number;
+}
+
 /** What a generator produces, before risk and wording are added. */
 export interface Candidate {
   type: StrategyType;
@@ -53,6 +66,8 @@ export interface Candidate {
   safetyScore: number;
   /** Limits the loan was sized from; absent when nothing is borrowed. */
   borrowLimits?: BorrowLimits;
+  /** Set when the deposit is already in Neverland. */
+  start?: SuppliedStart;
   /** Symbols used for wording. */
   vars: {
     deposit: string;

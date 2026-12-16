@@ -3,7 +3,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { ENGINE_CONFIG } from "@/config/engine";
 import type { StrategiesResponse } from "@/lib/api";
-import { runEngine, runEngineDetailed } from "@/lib/engine";
+import { baselineFor, marketsWith, runEngine, runEngineDetailed, suppliedMarket } from "@/lib/engine";
 import { pct, usd } from "@/lib/format";
 import {
   type AssetFilter,
@@ -14,7 +14,7 @@ import {
   startAsset,
   type TypeFilter,
 } from "@/lib/sortFilter";
-import { TYPE_FILTERS } from "@/lib/strategyTypes";
+import { MOVE_LABEL, TYPE_FILTERS } from "@/lib/strategyTypes";
 import { AssetPicker } from "./AssetPicker";
 import { Glossary } from "./Glossary";
 import { HowItWorks } from "./HowItWorks";
@@ -54,6 +54,9 @@ export function StrategyFinder() {
   const [sort, setSort] = useState<SortKey>("yield");
   const [type, setType] = useState<TypeFilter>("all");
   const [asset, setAssetState] = useState<AssetFilter>("all");
+  // Tokens already deposited in Neverland, and the market the picked one is in (unset = its usual market).
+  const [supplied, setSuppliedState] = useState(false);
+  const [market, setMarketState] = useState<string | undefined>();
   const [showAll, setShowAll] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const { props: typeRow } = useScrollFade<HTMLDivElement>();
@@ -75,24 +78,49 @@ export function StrategyFinder() {
   const sectionRef = useRef<HTMLElement>(null);
   const [scrollOnShow, setScrollOnShow] = useState(false);
 
-  // A shared link like "/?have=AUSD" opens straight to that token's strategies.
+  // A shared link like "/?have=AUSD" opens straight to that token's strategies. "&in=main" (a market id) means it's
+  // already deposited there; "in=neverland" means already deposited, in each token's usual market.
   const [autoReveal, setAutoReveal] = useState(false);
   useEffect(() => {
-    const have = new URLSearchParams(window.location.search).get("have");
-    if (have) {
-      setAssetState(have);
-      setAutoReveal(true);
+    const params = new URLSearchParams(window.location.search);
+    const have = params.get("have");
+    const where = params.get("in");
+    if (have) setAssetState(have);
+    if (where) {
+      setSuppliedState(true);
+      if (where !== "neverland") setMarketState(where);
     }
+    if (have || where) setAutoReveal(true);
   }, []);
+
+  function writeUrl(have: AssetFilter, isSupplied: boolean, marketId: string | undefined) {
+    const url = new URL(window.location.href);
+    if (have === "all") url.searchParams.delete("have");
+    else url.searchParams.set("have", have);
+    if (!isSupplied) url.searchParams.delete("in");
+    else url.searchParams.set("in", (have !== "all" && marketId) || "neverland");
+    history.replaceState(null, "", url);
+  }
 
   function setAsset(v: AssetFilter) {
     setAssetState(v);
+    setMarketState(undefined);
     setType("all");
     setShowAll(false);
-    const url = new URL(window.location.href);
-    if (v === "all") url.searchParams.delete("have");
-    else url.searchParams.set("have", v);
-    history.replaceState(null, "", url);
+    writeUrl(v, supplied, undefined);
+  }
+
+  function setSupplied(v: boolean) {
+    setSuppliedState(v);
+    setType("all");
+    setShowAll(false);
+    writeUrl(asset, v, market);
+  }
+
+  function setMarket(id: string) {
+    setMarketState(id);
+    setShowAll(false);
+    writeUrl(asset, supplied, id);
   }
 
   useEffect(() => {
@@ -144,17 +172,41 @@ export function StrategyFinder() {
 
   // Re-run the engine in the browser for the chosen amount (same rates, scaled dollars),
   // then sort and filter. No cap here, so picking a token sees all of its strategies.
-  const { strategies: all, tooBig } = useMemo(
+  const walletRun = useMemo(
     () =>
       data
         ? runEngineDetailed(data.snapshot, { ...ENGINE_CONFIG, principalUsd: amount, maxResults: Infinity })
         : { strategies: [], tooBig: 0 },
     [data, amount],
   );
-  const assets = useMemo(() => heldAssets(all), [all]);
+  // The token list comes from the wallet view, so tokens don't vanish when switching to "Already in Neverland".
+  const assets = useMemo(() => heldAssets(walletRun.strategies), [walletRun]);
   // A token can drop out (e.g. the amount is too big for its markets); fall back to all tokens.
   const activeAsset = asset !== "all" && assets.some((a) => a.name === asset) ? asset : "all";
   const picked = activeAsset !== "all";
+  const suppliedConfig = useMemo(
+    () => ({
+      ...ENGINE_CONFIG,
+      principalUsd: amount,
+      maxResults: Infinity,
+      supplied: { markets: picked && market ? { [activeAsset]: market } : {} },
+    }),
+    [amount, picked, market, activeAsset],
+  );
+  const { strategies: all, tooBig } = useMemo(
+    () => (data && supplied ? runEngineDetailed(data.snapshot, suppliedConfig) : walletRun),
+    [data, supplied, suppliedConfig, walletRun],
+  );
+  // Markets the picked token is in, the one it's assumed to be in, and what leaving it there earns.
+  const tokenMarkets = useMemo(
+    () => (data && picked ? marketsWith(data.snapshot, activeAsset).map(({ id, name }) => ({ id, name })) : []),
+    [data, picked, activeAsset],
+  );
+  const activeMarket = data && picked ? suppliedMarket(data.snapshot, activeAsset, suppliedConfig)?.id : undefined;
+  const baseline = useMemo(
+    () => (data && supplied && picked ? baselineFor(data.snapshot, activeAsset, suppliedConfig) : null),
+    [data, supplied, picked, activeAsset, suppliedConfig],
+  );
   const counts = useMemo(() => countByType(all), [all]);
   const matching = useMemo(() => sortAndFilter(all, sort, type, activeAsset), [all, sort, type, activeAsset]);
   const strategies = showAll ? matching : matching.slice(0, ENGINE_CONFIG.maxResults);
@@ -170,11 +222,11 @@ export function StrategyFinder() {
   );
   // With a token picked: its plain deposit, if a riskier strategy is ranked above it.
   const simplest = useMemo(() => {
-    if (!picked || matching[0]?.type === "simpleDeposit") return undefined;
+    if (supplied || !picked || matching[0]?.type === "simpleDeposit") return undefined;
     return matching
       .filter((s) => s.type === "simpleDeposit")
       .sort((a, b) => b.netApr - a.netApr)[0];
-  }, [picked, matching]);
+  }, [supplied, picked, matching]);
 
   if (state.status === "idle") {
     const top = teaser?.[0];
@@ -250,11 +302,20 @@ export function StrategyFinder() {
         <SkeletonList />
       ) : data ? (
         <div className={`mt-5 transition-opacity duration-200 ${loading ? "opacity-50" : ""}`}>
-          <AssetPicker assets={assets} value={activeAsset} onChange={setAsset} />
+          <AssetPicker
+            assets={assets}
+            value={activeAsset}
+            onChange={setAsset}
+            supplied={supplied}
+            onSupplied={setSupplied}
+            markets={tokenMarkets}
+            market={activeMarket}
+            onMarket={setMarket}
+          />
           <div className="panel mt-3 flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
             <label className="block">
               <span className="block text-lg font-semibold text-ink">
-                {picked ? `How much ${activeAsset}? (in $)` : "How much would you put in?"}
+                {picked ? `How much ${activeAsset}? (in $)` : supplied ? "How much do you have?" : "How much would you put in?"}
               </span>
               <span className="mt-2 flex items-center gap-1 rounded-full bg-white/[0.06] px-4 py-2 ring-1 ring-white/10 focus-within:ring-violet-strong">
                 <span className="text-ink-muted">$</span>
@@ -315,7 +376,7 @@ export function StrategyFinder() {
                     type === key ? "border border-white/20 bg-white/10 text-ink" : "border border-white/10 text-ink-muted hover:text-ink"
                   }`}
                 >
-                  {label}
+                  {supplied && key === "simpleDeposit" ? MOVE_LABEL : label}
                   {key !== "all" && <span className="text-[11px] tabular-nums text-ink-muted">{counts[key]}</span>}
                 </button>
               ))}
@@ -326,9 +387,15 @@ export function StrategyFinder() {
 
           {strategies.length === 0 ? (
             <div className="panel mt-5 p-8 text-center text-ink-secondary">
-              {picked
-                ? `Nothing that starts with ${activeAsset} earns more than ${pct(data.minNetApr, 0)} a year right now. `
-                : `Nothing of this type earns more than ${pct(data.minNetApr, 0)} a year right now. Try another type, or check back later. `}
+              {supplied && picked
+                ? `Nothing beats leaving your ${activeAsset} where it is right now.${
+                    baseline ? ` It earns about ${usd(baseline.net)} a year as is.` : ""
+                  } `
+                : supplied
+                  ? "Nothing beats leaving your tokens where they are right now. "
+                  : picked
+                    ? `Nothing that starts with ${activeAsset} earns more than ${pct(data.minNetApr, 0)} a year right now. `
+                    : `Nothing of this type earns more than ${pct(data.minNetApr, 0)} a year right now. Try another type, or check back later. `}
               Rates change often.
             </div>
           ) : (
@@ -360,7 +427,7 @@ export function StrategyFinder() {
                 .
               </p>
               {picked && simplest && (
-                <p className="mt-1 text-xs text-ink-muted">
+                <p className={HINT}>
                   Want it simple?{" "}
                   <button className="underline underline-offset-2 hover:text-ink" onClick={() => setHighlightId(simplest.id)}>
                     Just deposit {activeAsset}: about {usd(simplest.earnings.net)} a year on {usd(amount)}, no loan
@@ -368,8 +435,16 @@ export function StrategyFinder() {
                   .
                 </p>
               )}
-              {!picked && type === "all" && starter && (
-                <p className="mt-1 text-xs text-ink-muted">
+              {supplied && picked && baseline && (
+                <p className={HINT}>
+                  Leaving it as is earns about {usd(baseline.net)} a year.
+                </p>
+              )}
+              {supplied && !picked && (
+                <p className={HINT}>Each token is taken to be in the main pool, or its only market. Pick a token to choose another.</p>
+              )}
+              {!supplied && !picked && type === "all" && starter && (
+                <p className={HINT}>
                   Just starting out? The simplest pick is{" "}
                   <button className="underline underline-offset-2 hover:text-ink" onClick={() => {
                       setAsset(startAsset(starter));
@@ -409,6 +484,12 @@ export function StrategyFinder() {
     </section>
   );
 }
+
+/**
+ * The one-line hint above the cards. On phones it always takes two lines, so switching between wallet and
+ * Neverland (whose hints differ in length) doesn't move the cards.
+ */
+const HINT = "mt-1 min-h-[2lh] text-xs text-ink-muted sm:min-h-0";
 
 function delay(ms: number): CSSProperties {
   return { "--d": `${ms}ms` } as CSSProperties;

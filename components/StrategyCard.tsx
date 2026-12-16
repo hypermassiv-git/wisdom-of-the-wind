@@ -4,7 +4,7 @@ import { formatDate, listJoin, tokenAmount, usd } from "@/lib/format";
 import { heldTokens } from "@/lib/engine/math";
 import type { Leg, Strategy } from "@/lib/engine/types";
 import { Chevron } from "./Chevron";
-import { TYPE_LABEL } from "@/lib/strategyTypes";
+import { typeLabel } from "@/lib/strategyTypes";
 import { EarningsBreakdown } from "./EarningsBreakdown";
 import { StrategyFlow } from "./StrategyFlow";
 import { RiskBadge } from "./RiskBadge";
@@ -112,14 +112,20 @@ function steps(s: Strategy, principal: number): string[] {
   const lend = s.legs.find((l) => l.role === "lend");
   const d = displayName(deposit.symbol);
   const lines: string[] = [];
-  const get = getStep(deposit.symbol);
-  if (get) lines.push(get);
   const looping = s.type === "yieldLoop";
-  lines.push(
-    looping
-      ? `Deposit your ${usd(principal)} of ${d} in the ${deposit.marketName}.`
-      : `Deposit your ${usd(principal)} of ${d} in the ${deposit.marketName}. ${earnsSentence(deposit, principal, s.heldPriceUsd)}`,
-  );
+  const earns = looping ? "" : ` ${earnsSentence(deposit, principal, s.heldPriceUsd)}`;
+  if (!s.start) {
+    const get = getStep(deposit.symbol);
+    if (get) lines.push(get);
+    lines.push(`Deposit your ${usd(principal)} of ${d} in the ${deposit.marketName}.${earns}`);
+  } else if (s.start.moved) {
+    lines.push(`Withdraw your ${usd(principal)} of ${d} from the ${s.start.marketName}.`);
+    lines.push(`Deposit it in the ${deposit.marketName}.${earns}`);
+  } else {
+    lines.push(
+      `Your ${usd(principal)} of ${d} is already deposited in the ${deposit.marketName}. Make sure "Use as collateral" is switched on for it in the Neverland app. This plan assumes nothing is borrowed against it yet.`,
+    );
+  }
   if (!borrow) {
     const maturity = getAsset(deposit.symbol)?.builtInYield?.kind === "pt";
     lines.push(
@@ -196,7 +202,7 @@ function exitSteps(s: Strategy): string[] {
   const claim = earnsMon
     ? "Claim any MON rewards on merkl.xyz. Collect your DUST in the Neverland app and lock it for a weekly cut of Neverland's revenue."
     : "Collect your DUST in the Neverland app and lock it for a weekly cut of Neverland's revenue.";
-  const lines = [first, `Withdraw your ${d}.`, claim];
+  const lines = [first, s.start ? `Withdraw your ${d}, or leave it deposited as before.` : `Withdraw your ${d}.`, claim];
   if (pt) {
     lines.push(
       `If you leave before ${displayName(pt.symbol)} matures${
@@ -243,7 +249,7 @@ export function StrategyCard({
           <ShareButton s={s} principalUsd={principalUsd} fetchedAt={fetchedAt} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <span className="label tracking-[0.1em]">{TYPE_LABEL[s.type]}</span>
+          <span className="label tracking-[0.1em]">{typeLabel(s)}</span>
           <RiskBadge level={s.risk} reasons={s.riskReasons} />
         </div>
         <h2 className="mt-1 text-lg font-semibold tracking-[0.02em]">{s.text.name}</h2>

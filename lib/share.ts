@@ -52,7 +52,9 @@ const VOICES: ((s: Strategy) => string)[] = [
       case "yieldLoop":
         return `Found a way to put ${d} to work on ${N}. Deposit it, borrow ${b}, turn that into more ${d}, repeat. Numbers on the card.`;
       case "simpleDeposit":
-        return `Found a no-fuss spot for ${d} on ${N}. Just deposit and let it earn, no loan, no looping.`;
+        return s.start?.moved
+          ? `Found a better spot for ${d} already on ${N}. Same coin, a market that pays more, no loan.`
+          : `Found a no-fuss spot for ${d} on ${N}. Just deposit and let it earn, no loan, no looping.`;
       case "marketGap":
         return `Found the same coin paying two different rates on ${N}. Borrow ${b} where it's cheap, lend it where it pays more.`;
       case "stableCarry":
@@ -68,7 +70,7 @@ const VOICES: ((s: Strategy) => string)[] = [
       case "yieldLoop":
         return `Not bad for some ${d}. Looped on ${N}`;
       case "simpleDeposit":
-        return `${d}, just sitting there earning. ${N}`;
+        return s.start?.moved ? `${d} earns more one market over. ${N}` : `${d}, just sitting there earning. ${N}`;
       case "marketGap":
         return `Borrow cheap, lend higher, same coin. ${N}`;
       case "stableCarry":
@@ -84,6 +86,7 @@ const VOICES: ((s: Strategy) => string)[] = [
       case "yieldLoop":
         return `Anyone looping ${d} on ${N}? Borrow ${b}, turn it into more ${d}, deposit again. Ran the numbers.`;
       case "simpleDeposit":
+        if (s.start?.moved) return `Is your ${d} in the right market on ${N}? This one pays more.`;
         return stable
           ? `Where are people parking stablecoins right now? This is what plain ${d} gets on ${N}.`
           : `Got ${d} sitting idle? This is what it earns just deposited on ${N}.`;

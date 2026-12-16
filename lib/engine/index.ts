@@ -10,6 +10,7 @@ import type { GenContext } from "./helpers";
 import { applyMarketImpact } from "./impact";
 import { positionEarnings, spreadEarnings } from "./math";
 import { riskFactors } from "./risks";
+import { withSuppliedStart } from "./supplied";
 import { renderText } from "./templates";
 import type { Candidate, Strategy } from "./types";
 
@@ -22,7 +23,8 @@ export const GENERATORS: ((ctx: GenContext) => Candidate[])[] = [
 ];
 
 export function strategyId(c: Candidate): string {
-  return `${c.type}:${c.legs.map((l) => `${l.role}-${l.symbol}@${l.marketId}`).join("|")}`;
+  const legs = c.legs.map((l) => `${l.role}-${l.symbol}@${l.marketId}`).join("|");
+  return c.start ? `${c.type}:${legs}~from@${c.start.marketId}` : `${c.type}:${legs}`;
 }
 
 export function evaluate(c: Candidate, config: EngineConfig, heldPriceUsd: Record<string, number> = {}): Strategy {
@@ -63,7 +65,9 @@ export interface EngineResult {
 export function runEngineDetailed(snapshot: MarketSnapshot, config: EngineConfig = ENGINE_CONFIG): EngineResult {
   const ctx: GenContext = { snapshot, config };
   let tooBig = 0;
-  const priced = GENERATORS.flatMap((g) => g(ctx)).flatMap((c) => {
+  const priced = GENERATORS.flatMap((g) => g(ctx)).flatMap((generated) => {
+    const c = config.supplied ? withSuppliedStart(generated, snapshot, config) : generated;
+    if (!c) return [];
     const { candidate, limit } = applyMarketImpact(c, snapshot);
     if (limit) {
       tooBig++;
@@ -75,6 +79,8 @@ export function runEngineDetailed(snapshot: MarketSnapshot, config: EngineConfig
     .map((c) => evaluate(c, config, { DUST: snapshot.dustPriceUsd }))
     // Borrowing strategies must pay for their own loan; plain deposits have nothing borrowed.
     .filter((s) => (s.type === "simpleDeposit" || s.spread.net > 0) && s.netApr >= config.minNetApr)
+    // Money already in Neverland: only show what beats leaving it where it is.
+    .filter((s) => !s.start || s.earnings.net - s.start.baselineNet >= config.minGainApr * config.principalUsd)
     .sort((a, b) => b.netApr - a.netApr)
     .slice(0, config.maxResults);
   return { strategies, tooBig };
@@ -85,3 +91,4 @@ export function runEngine(snapshot: MarketSnapshot, config: EngineConfig = ENGIN
 }
 
 export type { Strategy } from "./types";
+export { baselineFor, marketsWith, suppliedMarket } from "./supplied";

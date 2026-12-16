@@ -7,7 +7,7 @@ import { baseName, displayName } from "@/config/assets";
 import { iconStyle } from "@/components/TokenIcon";
 import { breakdown } from "@/lib/breakdown";
 import { formatDate, tokenAmount, usd } from "@/lib/format";
-import { TYPE_LABEL } from "@/lib/strategyTypes";
+import { depositVerb, typeLabel } from "@/lib/strategyTypes";
 import type { Leg, RiskLevel, Strategy } from "@/lib/engine/types";
 import { SITE_URL } from "./share";
 
@@ -246,7 +246,7 @@ export async function renderShareCard(s: Strategy, principalUsd: number, fetched
   ctx.textBaseline = "alphabetic";
   setFont(ctx, 600, 14, font.sans, 2.5);
   ctx.fillStyle = C.label;
-  ctx.fillText(TYPE_LABEL[s.type].toUpperCase(), L, 162);
+  ctx.fillText(typeLabel(s).toUpperCase(), L, 162);
   // Two-line names drop a size so the flow row keeps clear of the earnings below.
   setFont(ctx, 600, 40, font.sans, 0.5);
   let nameLines = wrap(ctx, s.text.name, width, 1);
@@ -274,7 +274,7 @@ export async function renderShareCard(s: Strategy, principalUsd: number, fetched
     const name = displayName(leg.symbol);
     const nameW = ctx.measureText(name).width;
     setFont(ctx, 600, 13, font.sans, 2);
-    const roleText = ROLE[leg.role].toUpperCase();
+    const roleText = (leg.role === "deposit" ? depositVerb(s) : ROLE[leg.role]).toUpperCase();
     const pillW = Math.max(ctx.measureText(roleText).width, 32 + 10 + nameW) + 36;
     roundRect(ctx, x, flowY, pillW, pillH, 18);
     ctx.fillStyle = "rgba(255,255,255,0.05)";
