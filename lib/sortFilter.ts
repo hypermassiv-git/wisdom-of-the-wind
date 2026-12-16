@@ -1,4 +1,6 @@
 import { ASSETS, baseName, getAsset } from "@/config/assets";
+import type { MarketSnapshot } from "@/lib/data/types";
+import { allReserves, isLendable } from "@/lib/engine/helpers";
 import type { RiskLevel, Strategy, StrategyType } from "@/lib/engine/types";
 
 export type SortKey = "yield" | "risk";
@@ -73,12 +75,12 @@ export interface HeldAsset {
   plain: boolean;
 }
 
-/** The distinct tokens strategies start with, in asset registry order. */
-export function heldAssets(list: Strategy[]): HeldAsset[] {
+/** Every token Neverland takes deposits of, in asset registry order, whether or not anything pays for it today. */
+export function lendableAssets(snapshot: MarketSnapshot): HeldAsset[] {
   const seen = new Map<string, string>();
-  for (const s of list) {
-    const name = startAsset(s);
-    if (!seen.has(name)) seen.set(name, s.legs.find((l) => l.role === "deposit")!.symbol);
+  for (const { reserve } of allReserves(snapshot).filter(isLendable)) {
+    const name = baseName(reserve.symbol);
+    if (!seen.has(name)) seen.set(name, reserve.symbol);
   }
   const rank = (name: string) => {
     const i = ASSETS.findIndex((a) => a.display === name);

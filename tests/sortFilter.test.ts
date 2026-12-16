@@ -3,9 +3,10 @@ import { ENGINE_CONFIG } from "@/config/engine";
 import { mockSnapshot } from "@/lib/data/mock";
 import { runEngine } from "@/lib/engine";
 import { ASSETS } from "@/config/assets";
-import { countByType, heldAssets, priceExposure, sortAndFilter, startAsset } from "@/lib/sortFilter";
+import { countByType, lendableAssets, priceExposure, sortAndFilter, startAsset } from "@/lib/sortFilter";
 
-const all = runEngine(mockSnapshot(new Date("2026-01-01T00:00:00Z")), { ...ENGINE_CONFIG, maxResults: 999 });
+const snapshot = mockSnapshot(new Date("2026-01-01T00:00:00Z"));
+const all = runEngine(snapshot, { ...ENGINE_CONFIG, maxResults: 999 });
 const order = { Low: 0, Medium: 1, High: 2 } as const;
 
 describe("sortAndFilter", () => {
@@ -58,14 +59,19 @@ describe("filtering by the token you have", () => {
     expect(mon.every((s) => deposit(s) === "WMON" || deposit(s) === "MON")).toBe(true);
   });
 
-  it("lists every start token once, in asset registry order", () => {
-    const held = heldAssets(all);
+  it("lists every lendable token once, in asset registry order", () => {
+    const held = lendableAssets(snapshot);
     expect(new Set(held.map((a) => a.name)).size).toBe(held.length);
-    expect(new Set(held.map((a) => a.name))).toEqual(new Set(all.map(startAsset)));
+    for (const name of all.map(startAsset)) expect(held.map((a) => a.name)).toContain(name);
     const rank = held.map((a) => ASSETS.findIndex((x) => x.display === a.name));
     expect(rank).toEqual([...rank].sort((a, b) => a - b));
     expect(held.find((a) => a.name === "syzUSD")?.plain).toBe(false);
     expect(held.find((a) => a.name === "AUSD")?.plain).toBe(true);
+  });
+
+  it("keeps tokens listed when nothing pays for them today", () => {
+    expect(runEngine(snapshot, { ...ENGINE_CONFIG, minNetApr: 10 })).toHaveLength(0);
+    expect(lendableAssets(snapshot).map((a) => a.name)).toEqual(expect.arrayContaining(["WBTC", "WETH", "XAUT0 (gold)", "gMON"]));
   });
 });
 

@@ -1,3 +1,4 @@
+import { baseName } from "@/config/assets";
 import { ENGINE_CONFIG, type EngineConfig } from "@/config/engine";
 import type { MarketSnapshot } from "@/lib/data/types";
 import { classifyRisk, isRewardDriven } from "./classify";
@@ -55,6 +56,8 @@ export interface EngineResult {
   strategies: Strategy[];
   /** Strategies left out because the amount doesn't fit their markets (cash or caps). */
   tooBig: number;
+  /** The same, per start token (display name, e.g. "MON"). */
+  tooBigBy: Record<string, number>;
 }
 
 /**
@@ -65,12 +68,15 @@ export interface EngineResult {
 export function runEngineDetailed(snapshot: MarketSnapshot, config: EngineConfig = ENGINE_CONFIG): EngineResult {
   const ctx: GenContext = { snapshot, config };
   let tooBig = 0;
+  const tooBigBy: Record<string, number> = {};
   const priced = GENERATORS.flatMap((g) => g(ctx)).flatMap((generated) => {
     const c = config.supplied ? withSuppliedStart(generated, snapshot, config) : generated;
     if (!c) return [];
     const { candidate, limit } = applyMarketImpact(c, snapshot);
     if (limit) {
       tooBig++;
+      const name = baseName(c.legs.find((l) => l.role === "deposit")!.symbol);
+      tooBigBy[name] = (tooBigBy[name] ?? 0) + 1;
       return [];
     }
     return [candidate];
@@ -83,7 +89,7 @@ export function runEngineDetailed(snapshot: MarketSnapshot, config: EngineConfig
     .filter((s) => !s.start || s.earnings.net - s.start.baselineNet >= config.minGainApr * config.principalUsd)
     .sort((a, b) => b.netApr - a.netApr)
     .slice(0, config.maxResults);
-  return { strategies, tooBig };
+  return { strategies, tooBig, tooBigBy };
 }
 
 export function runEngine(snapshot: MarketSnapshot, config: EngineConfig = ENGINE_CONFIG): Strategy[] {

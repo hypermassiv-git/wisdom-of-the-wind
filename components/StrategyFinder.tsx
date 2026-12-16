@@ -8,7 +8,7 @@ import { pct, usd } from "@/lib/format";
 import {
   type AssetFilter,
   countByType,
-  heldAssets,
+  lendableAssets,
   type SortKey,
   sortAndFilter,
   startAsset,
@@ -176,12 +176,12 @@ export function StrategyFinder() {
     () =>
       data
         ? runEngineDetailed(data.snapshot, { ...ENGINE_CONFIG, principalUsd: amount, maxResults: Infinity })
-        : { strategies: [], tooBig: 0 },
+        : { strategies: [], tooBig: 0, tooBigBy: {} },
     [data, amount],
   );
-  // The token list comes from the wallet view, so tokens don't vanish when switching to "Already in Neverland".
-  const assets = useMemo(() => heldAssets(walletRun.strategies), [walletRun]);
-  // A token can drop out (e.g. the amount is too big for its markets); fall back to all tokens.
+  // Every token Neverland takes, even ones nothing pays for today, so a holder can see that for themselves.
+  const assets = useMemo(() => (data ? lendableAssets(data.snapshot) : []), [data]);
+  // A token from an old link may no longer be listed; fall back to all tokens.
   const activeAsset = asset !== "all" && assets.some((a) => a.name === asset) ? asset : "all";
   const picked = activeAsset !== "all";
   const suppliedConfig = useMemo(
@@ -193,7 +193,7 @@ export function StrategyFinder() {
     }),
     [amount, picked, market, activeAsset],
   );
-  const { strategies: all, tooBig } = useMemo(
+  const { strategies: all, tooBig: tooBigAll, tooBigBy } = useMemo(
     () => (data && supplied ? runEngineDetailed(data.snapshot, suppliedConfig) : walletRun),
     [data, supplied, suppliedConfig, walletRun],
   );
@@ -207,6 +207,7 @@ export function StrategyFinder() {
     () => (data && supplied && picked ? baselineFor(data.snapshot, activeAsset, suppliedConfig) : null),
     [data, supplied, picked, activeAsset, suppliedConfig],
   );
+  const tooBig = picked ? (tooBigBy[activeAsset] ?? 0) : tooBigAll;
   const counts = useMemo(() => countByType(all), [all]);
   const matching = useMemo(() => sortAndFilter(all, sort, type, activeAsset), [all, sort, type, activeAsset]);
   const strategies = showAll ? matching : matching.slice(0, ENGINE_CONFIG.maxResults);
@@ -312,7 +313,8 @@ export function StrategyFinder() {
             market={activeMarket}
             onMarket={setMarket}
           />
-          <div className="panel mt-3 flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
+          {/* Top and bottom insets match the "New here?" panel by eye: to the label and to the pill edge, about 24px on phones, 32px wider. */}
+          <div className="panel mt-3 flex flex-col gap-4 px-5 pt-4 pb-6 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:pt-6 sm:pb-8">
             <label className="block">
               <span className="block text-lg font-semibold text-ink">
                 {picked ? `How much ${activeAsset}? (in $)` : supplied ? "How much do you have?" : "How much would you put in?"}
@@ -363,7 +365,7 @@ export function StrategyFinder() {
             role="group"
             aria-label="Filter by strategy type"
             // Vertical padding leaves room for the focus outline, which the scroll container would clip.
-            className="scroll-fade -mx-4 mt-1.5 flex scroll-px-14 gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] sm:mx-0 sm:mt-3 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pt-0 sm:pb-1"
+            className="scroll-fade -mx-4 mt-1.5 flex scroll-px-14 gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
           >
             {([["all", "All types"], ...TYPE_FILTERS] as [TypeFilter, string][])
               .filter(([key]) => key === "all" || counts[key])
@@ -383,16 +385,19 @@ export function StrategyFinder() {
           </div>
           )}
 
-          <Glossary />
+          {/* Every gap in this stack is 12px edge to edge; the type row's own 6px padding makes up half of its gaps. */}
+          <Glossary className={picked ? "mt-3" : "mt-1.5"} />
 
           {strategies.length === 0 ? (
-            <div className="panel mt-5 p-8 text-center text-ink-secondary">
+            <div className="panel mt-3 p-8 text-center text-ink-secondary">
               {supplied && picked
                 ? `Nothing beats leaving your ${activeAsset} where it is right now.${
                     baseline ? ` It earns about ${usd(baseline.net)} a year as is.` : ""
                   } `
                 : supplied
                   ? "Nothing beats leaving your tokens where they are right now. "
+                  : picked && tooBig > 0
+                    ? `${usd(amount)} of ${activeAsset} is more than its markets can take right now. Try a smaller amount. `
                   : picked
                     ? `Nothing that starts with ${activeAsset} earns more than ${pct(data.minNetApr, 0)} a year right now. `
                     : `Nothing of this type earns more than ${pct(data.minNetApr, 0)} a year right now. Try another type, or check back later. `}
@@ -400,7 +405,7 @@ export function StrategyFinder() {
             </div>
           ) : (
             <>
-              <p className="mt-6 text-sm text-ink-muted">
+              <p className="mt-3 text-sm text-ink-muted">
                 {strategies.length < matching.length
                   ? `Top ${strategies.length} of ${matching.length}`
                   : picked
