@@ -3,6 +3,7 @@
  * so depositing lowers a pool's rates and borrowing raises them, sharply past the "kink".
  * Reward rates are shared out over the pool, so adding to it dilutes them.
  */
+import { baseName } from "@/config/assets";
 import { aprToApy } from "@/lib/data/rates";
 import type { MarketSnapshot, RateModel, Reserve } from "@/lib/data/types";
 import type { Candidate, Leg } from "./types";
@@ -67,14 +68,32 @@ function findReserve(snapshot: MarketSnapshot, leg: Leg): Reserve | undefined {
  */
 export function applyMarketImpact(c: Candidate, snapshot: MarketSnapshot): { candidate: Candidate; limit?: string } {
   const deltas = new Map<string, { reserve: Reserve; supply: number; debt: number; market: string }>();
+  const add = (marketId: string, marketName: string, reserve: Reserve, supply: number, debt: number) => {
+    const key = `${marketId}|${reserve.symbol}`;
+    const d = deltas.get(key) ?? { reserve, supply: 0, debt: 0, market: marketName };
+    d.supply += supply;
+    d.debt += debt;
+    deltas.set(key, d);
+  };
   for (const leg of c.legs) {
     const reserve = findReserve(snapshot, leg);
     if (!reserve) continue;
-    const key = `${leg.marketId}|${leg.symbol}`;
-    const d = deltas.get(key) ?? { reserve, supply: 0, debt: 0, market: leg.marketName };
-    if (leg.role === "borrow") d.debt += leg.amountUsd;
-    else d.supply += leg.amountUsd;
-    deltas.set(key, d);
+    // Money already deposited in this pool is part of today's rates, so only what's added on top counts.
+    const already = leg.role === "deposit" && c.start && !c.start.moved ? c.start.amountUsd : 0;
+    if (leg.role === "borrow") add(leg.marketId, leg.marketName, reserve, 0, leg.amountUsd);
+    else add(leg.marketId, leg.marketName, reserve, Math.max(0, leg.amountUsd - already), 0);
+  }
+
+  // Moving it: the money has to be withdrawn from where it is first, which needs spare cash there.
+  if (c.start?.moved) {
+    const deposit = c.legs.find((l) => l.role === "deposit")!;
+    const from = snapshot.markets.find((m) => m.id === c.start!.marketId);
+    const r = from?.reserves.find((x) => x.symbol === deposit.symbol) ?? from?.reserves.find((x) => baseName(x.symbol) === baseName(deposit.symbol));
+    if (from && r) {
+      if (c.start.amountUsd > r.availableLiquidityUsd)
+        return { candidate: c, limit: `not enough ${r.symbol} cash to withdraw from the ${from.name}` };
+      add(from.id, from.name, r, -c.start.amountUsd, 0);
+    }
   }
 
   for (const { reserve: r, supply, debt, market } of deltas.values()) {

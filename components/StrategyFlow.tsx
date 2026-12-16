@@ -4,6 +4,7 @@ import { ENGINE_CONFIG } from "@/config/engine";
 import { tokenAmount, usd } from "@/lib/format";
 import { heldTokens } from "@/lib/engine/math";
 import type { Leg, Strategy } from "@/lib/engine/types";
+import { depositVerb } from "@/lib/strategyTypes";
 import { TokenIcon } from "./TokenIcon";
 
 const VERB: Record<Leg["role"], string> = { deposit: "Deposit", borrow: "Borrow", lend: "Lend" };
@@ -43,11 +44,16 @@ function Step({
   heldPriceUsd,
   last,
   badge,
+  verb = VERB[leg.role],
+  from,
 }: {
   leg: Leg;
   heldPriceUsd: Record<string, number>;
   last: boolean;
   badge?: ReactNode;
+  verb?: string;
+  /** Market the money moves out of, shown as "Main pool → PT-AUSD market". */
+  from?: string;
 }) {
   const paying = leg.role === "borrow";
   const rate = paying ? leg.baseRate : leg.baseRate + leg.builtInRate;
@@ -61,10 +67,13 @@ function Step({
       <div className={`min-w-0 ${last ? "" : "pb-1"}`}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-7">
           <span>
-            <span className="text-ink-muted">{VERB[leg.role]}</span>{" "}
+            <span className="text-ink-muted">{verb}</span>{" "}
             <span className="font-semibold">{displayName(leg.symbol)}</span>
           </span>
-          <span className="text-xs text-ink-muted">{marketLabel(leg.marketName)}</span>
+          <span className="text-xs text-ink-muted">
+            {from ? `${marketLabel(from)} → ` : ""}
+            {marketLabel(leg.marketName)}
+          </span>
           {badge}
         </div>
         <div className={`text-sm font-semibold tabular-nums ${paying ? "text-high" : "text-low"}`}>
@@ -146,6 +155,8 @@ export function StrategyFlow({ s }: { s: Strategy }) {
         leg={deposit}
         heldPriceUsd={held}
         last={!borrow}
+        verb={depositVerb(s)}
+        from={s.start?.moved ? s.start.marketName : undefined}
         badge={
           !borrow && (
             <span className="rounded-full bg-low/10 px-2 py-0.5 text-xs leading-normal font-semibold text-low ring-1 ring-low/25">

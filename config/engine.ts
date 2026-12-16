@@ -25,6 +25,13 @@ export interface EngineConfig {
   minLiquidityUsd: number;
   /** Maximum number of cards to show. */
   maxResults: number;
+  /**
+   * Set when the user's tokens are already deposited in Neverland rather than in their wallet. Each token is
+   * assumed to sit in the main pool, or in its only market; `markets` overrides that per token (display name → market id).
+   */
+  supplied?: { markets?: Record<string, string> };
+  /** With `supplied`, only show strategies that beat leaving the money where it is by this much a year (0.0025 = 0.25%). */
+  minGainApr: number;
 }
 
 export const ENGINE_CONFIG: EngineConfig = {
@@ -36,6 +43,7 @@ export const ENGINE_CONFIG: EngineConfig = {
   heldRewards: ["DUST"],
   minLiquidityUsd: 10_000,
   maxResults: 20,
+  minGainApr: 0.0025,
 };
 
 /**
