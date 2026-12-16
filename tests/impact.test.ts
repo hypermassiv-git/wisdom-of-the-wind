@@ -83,3 +83,43 @@ describe("engine with the user's amount", () => {
     expect(at(1_000).tooBig).toBe(0);
   });
 });
+
+describe("picking the best option per token", () => {
+  // A fully borrowed reserve shows a huge rate that collapses as soon as anyone deposits into it.
+  const base = mockSnapshot(new Date("2026-01-01T00:00:00Z"));
+  const trapped = {
+    ...base,
+    markets: base.markets.map((m) =>
+      m.id !== "syzusd"
+        ? m
+        : {
+            ...m,
+            reserves: m.reserves.map((r) =>
+              r.symbol === "AUSD"
+                ? { ...r, totalSupplyUsd: 13_000, totalDebtUsd: 13_000, availableLiquidityUsd: 0, supplyRate: 0.603, borrowRate: 0.67 }
+                : r,
+            ),
+          },
+    ),
+  };
+  const config = { ...ENGINE_CONFIG, principalUsd: 10_000, maxResults: Infinity };
+  const carries = (snap: typeof base) =>
+    runEngineDetailed(snap, config).strategies.filter((s) => s.type === "collateralCarry");
+  const lendsInto = (s: { legs: { role: string; symbol: string; marketId: string }[] }) => {
+    const lend = s.legs.find((l) => l.role === "lend")!;
+    return `${lend.symbol}@${lend.marketId}`;
+  };
+
+  it("judges options after the user's own deposit moves the rates", () => {
+    const wbtc = carries(trapped).find((s) => s.legs[0].symbol === "WBTC");
+    expect(wbtc).toBeDefined();
+    expect(lendsInto(wbtc!)).not.toBe("AUSD@syzusd");
+  });
+
+  it("doesn't lose a token's strategy to a market that only looks good", () => {
+    const before = new Set(carries(base).map((s) => s.legs[0].symbol));
+    const after = new Set(carries(trapped).map((s) => s.legs[0].symbol));
+    expect(before.size).toBeGreaterThan(0);
+    for (const symbol of before) expect(after).toContain(symbol);
+  });
+});

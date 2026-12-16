@@ -1,6 +1,7 @@
 import { getAsset } from "@/config/assets";
 import type { EngineConfig } from "@/config/engine";
 import type { MarketSnapshot } from "@/lib/data/types";
+import { applyMarketImpact } from "./impact";
 import { borrowFraction, borrowLimits, carrySizes, effectiveLimits, positionEarnings, safetyScore } from "./math";
 import type { Candidate, Leg, MarketReserve } from "./types";
 
@@ -106,16 +107,24 @@ export function netOf(c: Candidate, ctx: GenContext): number {
   return positionEarnings(c.legs, ctx.config.rewardValuation, ctx.config.heldRewards).net;
 }
 
-/** Keeps the highest-earning candidate per group key. */
+/**
+ * Keeps the highest-earning candidate per group key, judged after the user's own money moves each market's
+ * rates. A thin market's headline rate can collapse once you add to it (a fully borrowed reserve can show
+ * 50%+ and pay 4% after a deposit), so picking on headline rates can keep a loser and drop the real best.
+ * Candidates that fit their markets beat ones that don't; if none fit, the best by headline rate is kept so
+ * the engine can still say the amount is too big.
+ */
 export function bestPerGroup(
   candidates: { key: string; candidate: Candidate }[],
   ctx: GenContext,
 ): Candidate[] {
-  const best = new Map<string, { net: number; candidate: Candidate }>();
+  const best = new Map<string, { fits: boolean; net: number; candidate: Candidate }>();
   for (const { key, candidate } of candidates) {
-    const net = netOf(candidate, ctx);
+    const { candidate: priced, limit } = applyMarketImpact(candidate, ctx.snapshot);
+    const fits = !limit;
+    const net = netOf(fits ? priced : candidate, ctx);
     const cur = best.get(key);
-    if (!cur || net > cur.net) best.set(key, { net, candidate });
+    if (!cur || (fits && !cur.fits) || (fits === cur.fits && net > cur.net)) best.set(key, { fits, net, candidate });
   }
   return [...best.values()].map((v) => v.candidate);
 }
