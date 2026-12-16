@@ -64,10 +64,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function Glossary() {
+export function Glossary({ className = "" }: { className?: string }) {
   return (
-    <details className="group panel mt-5 px-5 py-4 text-sm sm:px-6">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold">
+    <details className={`group panel px-5 py-4 text-sm sm:px-6 ${className}`}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-1 font-semibold">
         New here? What these words mean, and how risk is rated
         <Chevron />
       </summary>
